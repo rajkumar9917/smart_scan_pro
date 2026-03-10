@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SmartScanPro - Text Editor</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+      /* === BASE STYLES & VARIABLES === */
+      :root {
+        --bg-dark: #0f172a;
+        --card-bg: #1e293b;
+        --primary-blue: #2563eb;
+        --primary-hover: #1d4ed8;
+        --secondary-bg: #334155;
+        --secondary-hover: #475569;
+        --border-color: #334155;
+        --text-main: #ffffff;
+        --text-muted: #94a3b8;
+        --toolbar-bg: #0f172a;
+        --pdf-red: #ef4444;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        /* Yahan se font-family hata diya gaya hai taaki * override na kare */
+      }
+
+      body {
+        /* Font-family ab sirf body par hai, taaki editor elements apne fonts le sakein */
+        font-family: "Inter", -apple-system, sans-serif;
+        background-color: var(--bg-dark);
+        color: var(--text-main);
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* === NAVBAR === */
+      .navbar {
+        background-color: var(--card-bg);
+        padding: 1rem 2rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        border-bottom: 1px solid var(--border-color);
+      }
+
+      .navbar-brand {
+        font-size: 1.5rem;
+        font-weight: 700;
+        color: var(--text-main);
+        text-decoration: none;
+      }
+
+      .navbar-brand span {
+        color: var(--primary-blue);
+      }
+
+      /* === MAIN LAYOUT === */
+      .container {
+        width: 100%;
+        max-width: 1400px;
+        margin: 0 auto;
+        padding: 2rem;
+        flex: 1;
+      }
+
+      .columns {
+        display: flex;
+        gap: 2rem;
+        height: calc(100vh - 180px);
+        min-height: 600px;
+      }
+
+      .col {
+        flex: 1;
+        background-color: var(--card-bg);
+        border-radius: 1rem;
+        padding: 1.5rem;
+        display: flex;
+        flex-direction: column;
+        border: 1px solid rgba(255, 255, 255, 0.05);
+      }
+
+      .col h2 {
+        font-size: 1.1rem;
+        margin-bottom: 1rem;
+        color: var(--text-muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      /* === IMAGE CONTAINER === */
+      .image-container {
+        flex: 1;
+        background-color: rgba(0, 0, 0, 0.3);
+        border-radius: 0.5rem;
+        border: 1px solid var(--border-color);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+
+      .image-container img {
+        max-width: 100%;
+        max-height: 100%;
+        object-fit: contain;
+      }
+
+      /* === EDITOR CONTAINER === */
+      .editor-container {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        background-color: rgba(0, 0, 0, 0.2);
+        border: 1px solid var(--border-color);
+        border-radius: 0.5rem;
+        overflow: hidden;
+      }
+
+      .editor-toolbar {
+        background-color: var(--toolbar-bg);
+        padding: 0.75rem;
+        border-bottom: 1px solid var(--border-color);
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+
+      /* Match Select Menus to Dark Theme */
+      .toolbar-select {
+        background-color: var(--secondary-bg);
+        color: white;
+        border: 1px solid var(--border-color);
+        padding: 0.4rem 0.6rem;
+        border-radius: 0.4rem;
+        font-size: 0.85rem;
+        cursor: pointer;
+        outline: none;
+      }
+
+      .toolbar-select:hover {
+        background-color: var(--secondary-hover);
+      }
+
+      .format-btn {
+        background: transparent;
+        color: var(--text-main);
+        border: none;
+        padding: 0.5rem;
+        border-radius: 0.25rem;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        transition: background 0.2s;
+      }
+
+      .format-btn:hover {
+        background-color: var(--secondary-bg);
+      }
+      .format-btn.active {
+        background-color: var(--primary-blue);
+      }
+
+      .format-btn svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+      }
+
+      .divider {
+        width: 1px;
+        height: 20px;
+        background-color: var(--border-color);
+        margin: 0 0.25rem;
+      }
+
+      .text-editor {
+        flex: 1;
+        padding: 1.5rem;
+        font-size: 16px; /* Default */
+        line-height: 1.6;
+        outline: none;
+        overflow-y: auto;
+        color: var(--text-main);
+      }
+
+      /* === ACTION BUTTONS === */
+      .action-toolbar {
+        display: flex;
+        gap: 0.75rem;
+        margin-top: 1.5rem;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        padding: 0.7rem 1.2rem;
+        border-radius: 0.5rem;
+        font-weight: 600;
+        cursor: pointer;
+        border: none;
+        transition: all 0.2s;
+        font-size: 0.9rem;
+      }
+
+      .btn-primary {
+        background-color: var(--primary-blue);
+        color: white;
+      }
+      .btn-secondary {
+        background-color: var(--secondary-bg);
+        color: white;
+      }
+      .btn-pdf {
+        background-color: var(--pdf-red);
+        color: white;
+      }
+      .btn:hover {
+        transform: translateY(-2px);
+        filter: brightness(1.1);
+      }
+
+      @media (max-width: 992px) {
+        .columns {
+          flex-direction: column;
+          height: auto;
+        }
+        .container {
+          padding: 1rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="navbar">
+      <a href="/" class="navbar-brand">SmartScan<span>Pro</span></a>
+      <a href="/upload/" class="btn btn-secondary">Upload New Document</a>
+    </nav>
+
+    <main class="container">
+      <div class="columns">
+        <div class="col">
+          <h2>Original Document</h2>
+          <div class="image-container">
+            <img src="{{ image_url }}" alt="Uploaded Document" />
+          </div>
+        </div>
+
+        <div class="col">
+          <h2>Extracted Text Editor</h2>
+
+          <div class="editor-container">
+            <div class="editor-toolbar">
+              <select id="font-family" class="toolbar-select">
+                <option value="Inter">System Default</option>
+                <option value="Arial">Arial</option>
+                <option value="Georgia">Georgia</option>
+                <option value="'Times New Roman'">Times New Roman</option>
+                <option value="'Courier New'">Courier New</option>
+                <option value="Verdana">Verdana</option>
+              </select>
+
+              <select id="font-size" class="toolbar-select">
+                <option value="12px">12</option>
+                <option value="14px">14</option>
+                <option value="16px" selected>16</option>
+                <option value="18px">18</option>
+                <option value="20px">20</option>
+                <option value="24px">24</option>
+              </select>
+
+              <div class="divider"></div>
+
+              <button class="format-btn" data-command="bold" title="Bold" onmousedown="event.preventDefault()">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                  <path d="M6 4h8a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"></path>
+                  <path d="M6 12h9a4 4 0 0 1 4 4 4 4 0 0 1-4 4H6z"></path>
+                </svg>
+              </button>
+              <button class="format-btn" data-command="italic" title="Italic" onmousedown="event.preventDefault()">
+                <svg viewBox="0 0 24 24" fill="none" stroke-width="2">
+                  <line x1="19" y1="4" x2="10" y2="4"></line>
+                  <line x1="14" y1="20" x2="5" y2="20"></line>
+                  <line x1="15" y1="4" x2="9" y2="20"></line>
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="format-btn"
+                data-command="underline"
+                title="Underline"
+                onmousedown="event.preventDefault()"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M6 3v7a6 6 0 0 0 6 6 6 6 0 0 0 6-6V3"></path>
+                  <line x1="4" y1="21" x2="20" y2="21"></line>
+                </svg>
+              </button>
+              
+              <div class="divider"></div>
+
+              <button
+                type="button"
+                class="format-btn"
+                data-command="justifyLeft"
+                title="Align Left"
+                onmousedown="event.preventDefault()"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="17" y1="10" x2="3" y2="10"></line>
+                  <line x1="21" y1="6" x2="3" y2="6"></line>
+                  <line x1="21" y1="14" x2="3" y2="14"></line>
+                  <line x1="17" y1="18" x2="3" y2="18"></line>
+                </svg>
+              </button>
+              
+              <button
+                type="button"
+                class="format-btn"
+                data-command="justifyCenter"
+                title="Align Center"
+                onmousedown="event.preventDefault()"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="18" y1="10" x2="6" y2="10"></line>
+                  <line x1="21" y1="6" x2="3" y2="6"></line>
+                  <line x1="21" y1="14" x2="3" y2="14"></line>
+                  <line x1="18" y1="18" x2="6" y2="18"></line>
+                </svg>
+              </button>
+              
+              <button
+                type="button"
+                class="format-btn"
+                data-command="justifyRight"
+                title="Align Right"
+                onmousedown="event.preventDefault()"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="21" y1="10" x2="7" y2="10"></line>
+                  <line x1="21" y1="6" x2="3" y2="6"></line>
+                  <line x1="21" y1="14" x2="3" y2="14"></line>
+                  <line x1="21" y1="18" x2="7" y2="18"></line>
+                </svg>
+              </button>
+
+              <div class="divider"></div>
+
+              <button
+                type="button"
+                class="format-btn"
+                data-command="insertUnorderedList"
+                title="Bullet List"
+                onmousedown="event.preventDefault()"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="8" y1="6" x2="21" y2="6"></line>
+                  <line x1="8" y1="12" x2="21" y2="12"></line>
+                  <line x1="8" y1="18" x2="21" y2="18"></line>
+                  <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                  <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                  <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                </svg>
+              </button>
+
+            </div>
+
+            <div
+              id="ocrText"
+              class="text-editor"
+              contenteditable="true"
+              spellcheck="false"
+            >
+              {{ text|linebreaksbr }}
+            </div>
+          </div>
+
+          <div class="action-toolbar">
+            <button id="btnCopy" class="btn btn-primary">Copy Text</button>
+            <button id="btnTxt" class="btn btn-secondary">Download TXT</button>
+            <button id="btnDocx" class="btn btn-secondary">Download DOC</button>
+            <button id="btnPdf" class="btn btn-pdf">Download PDF</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const editor = document.getElementById("ocrText");
+        const familySelect = document.getElementById("font-family");
+        const sizeSelect = document.getElementById("font-size");
+        const formatButtons = document.querySelectorAll(".format-btn");
+
+        let savedSelection = null;
+
+        // Selection ko save karne ka function
+        const saveSelection = () => {
+          const selection = window.getSelection();
+          if (selection.rangeCount > 0) {
+            savedSelection = selection.getRangeAt(0);
+          }
+        };
+
+        // --- ACTIVE TOOLBAR HIGHLIGHT LOGIC ---
+        const updateToolbarState = () => {
+          formatButtons.forEach(btn => {
+            const command = btn.dataset.command;
+            if (command) {
+              try {
+                if (document.queryCommandState(command)) {
+                  btn.classList.add("active");
+                } else {
+                  btn.classList.remove("active");
+                }
+              } catch (e) {}
+            }
+          });
+        };
+
+        // Editor events
+        editor.addEventListener('keyup', () => { updateToolbarState(); saveSelection(); });
+        editor.addEventListener('click', () => { updateToolbarState(); saveSelection(); });
+        editor.addEventListener('focus', () => { updateToolbarState(); saveSelection(); });
+
+        // --- FONT LOGIC ---
+        familySelect.addEventListener("change", () => {
+          // Dropdown click karne par text unselect ho jata hai, usko wapas select karna:
+          if (savedSelection) {
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(savedSelection);
+          }
+          
+          document.execCommand("fontName", false, familySelect.value);
+          editor.focus();
+        });
+
+        // --- SIZE LOGIC (Pura editor bada chota karna) ---
+        sizeSelect.addEventListener("change", () => {
+          editor.style.fontSize = sizeSelect.value;
+        });
+
+        // --- RICH TEXT COMMANDS ---
+        formatButtons.forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const command = btn.dataset.command;
+            document.execCommand(command, false, null);
+            editor.focus();
+            setTimeout(updateToolbarState, 10);
+          });
+        });
+
+        // --- EXPORT LOGIC ---
+        const btnCopy = document.getElementById("btnCopy");
+        btnCopy.addEventListener("click", async () => {
+          await navigator.clipboard.writeText(editor.innerText);
+          const original = btnCopy.innerText;
+          btnCopy.innerText = "Copied!";
+          setTimeout(() => (btnCopy.innerText = original), 2000);
+        });
+
+        document.getElementById("btnTxt").addEventListener("click", () => {
+          downloadFile(editor.innerText, "scan.txt", "text/plain");
+        });
+
+        document.getElementById("btnDocx").addEventListener("click", () => {
+          const content = `<html><body>${editor.innerHTML}</body></html>`;
+          downloadFile(content, "scan.doc", "application/msword");
+        });
+
+        document.getElementById("btnPdf").addEventListener("click", () => {
+          const element = editor.cloneNode(true);
+          element.style.color = "black";
+          element.style.background = "white";
+          element.style.padding = "40px";
+
+          const opt = {
+            margin: 0.5,
+            filename: "smartscan_export.pdf",
+            jsPDF: { unit: "in", format: "letter", orientation: "portrait" },
+          };
+          html2pdf().set(opt).from(element).save();
+        });
+
+        function downloadFile(content, filename, type) {
+          const blob = new Blob([content], { type: type });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = filename;
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+      });
+    </script>
+  </body>
+</html>

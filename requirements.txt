@@ -1,0 +1,7 @@
+Django>=4.2
+pytesseract
+opencv-python
+numpy
+Pillow
+python-docx
+reportlab
